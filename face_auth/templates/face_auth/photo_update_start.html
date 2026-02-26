@@ -1,0 +1,156 @@
+{% extends "face_auth/base.html" %} 
+{% load static %}
+{% load humanize %} 
+
+{% block content %}
+
+<div class="container mt-5">
+    <h2>📸 Photo Update Request</h2>
+    
+    <div id="step-search" class="card p-4 shadow-sm mb-4" 
+        {% if student_details.found %}style="display: none;"{% endif %}>
+        
+        <h4>1. Enter Student ID</h4>
+        
+        {% if search_error %}
+            <div class="alert alert-danger">{{ search_error }}</div>
+        {% endif %}
+
+        <form method="POST" action="{% url 'photo_update_start_staff' %}">
+            {% csrf_token %}
+            <div class="input-group mb-3">
+                <input type="text" name="student_id_input" class="form-control" placeholder="Enter Student ID" required value="{{ student_id_search }}">
+                <button class="btn btn-primary" type="submit">Search & Preview</button>
+            </div>
+        </form>
+    </div>
+
+    {% if student_details.found %}
+    <div id="step-preview" class="card p-4 shadow-sm" style="display: block;">
+        <h4>2. Verify Details & Submit New Photo</h4>
+        
+        <div class="row">
+            <div class="col-md-6 text-center border-end">
+                <p><strong>Current Details:</strong></p>
+                {% if student_details.current_photo_b64 %}
+                    <img id="current-photo-img" src="data:image/jpeg;base64,{{ student_details.current_photo_b64 }}" 
+                {% else %}
+                    <img id="current-photo-img" src="{% static 'img/placeholder.png' %}"
+                {% endif %}
+                class="img-thumbnail mb-2" style="width: 150px; height: 150px; object-fit: cover; border-radius: 50%;" alt="Current Photo">
+                
+                <p id="student-name-display">Name: **{{ student_details.name }}**</p>
+                <p id="student-id-display">ID: **{{ student_details.student_id }}**</p>
+            </div>
+            
+            <div class="col-md-6 text-center">
+                <p><strong>New Photo Source:</strong></p>
+                
+                <video id="webcam" autoplay playsinline style="width: 250px; height: 180px; border: 2px solid #007bff; border-radius: 10px;"></video><br>
+                <canvas id="canvas" style="display:none;"></canvas>
+                
+                <button class="btn btn-warning mt-2 w-75" id="capture-btn">📸 Capture New Photo</button>
+                
+                <label for="gallery-input" class="btn btn-info mt-2 w-75">
+                    📂 Select from Gallery
+                </label>
+                <input type="file" id="gallery-input" accept="image/jpeg,image/png" style="display:none;">
+                <img id="new-photo-preview" src="" class="img-thumbnail mt-3" style="width: 150px; height: 150px; object-fit: cover; border-radius: 50%; display: none;" alt="New Photo Preview">
+                
+                <form method="POST" action="{% url 'process_final_photo_request' %}" id="final-submission-form">
+                    {% csrf_token %}
+                    <input type="hidden" name="student_id" value="{{ student_details.student_id }}">
+                    <input type="hidden" name="new_photo_base64" id="new-photo-base64-input">
+
+                    <button class="btn btn-success mt-3 w-75" id="submit-btn" type="submit" style="display: none;">
+                        ✅ Submit Request for Review
+                    </button>
+                </form>
+            </div>
+        </div>
+        <div id="submission-message" class="mt-3 text-center"></div>
+        <hr>
+        <button class="btn btn-secondary btn-sm" onclick="window.location.reload();">Start New Search</button>
+    </div>
+    {% endif %}
+
+<script>
+    {% if student_details.found %}
+        const webcam = document.getElementById('webcam');
+        const canvas = document.getElementById('canvas');
+        const captureBtn = document.getElementById('capture-btn');
+        const galleryInput = document.getElementById('gallery-input'); // ⭐ নতুন ইনপুট ⭐
+        const newPhotoPreview = document.getElementById('new-photo-preview');
+        const submitBtn = document.getElementById('submit-btn');
+        const submissionMessage = document.getElementById('submission-message');
+        const hiddenBase64Input = document.getElementById('new-photo-base64-input');
+        
+        // ফাংশন যা Base64 ডেটা পেলে প্রিভিউ ও সাবমিট বাটন দেখাবে
+        function showPreviewAndButtons(dataUrl) {
+            hiddenBase64Input.value = dataUrl;
+            newPhotoPreview.src = dataUrl;
+            newPhotoPreview.style.display = 'block';
+            submitBtn.style.display = 'inline-block';
+            submissionMessage.className = 'text-success';
+            submissionMessage.textContent = 'Photo ready for submission.';
+        }
+
+        // ১. ওয়েবক্যাম চালু করা 
+        if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+            navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } })
+                .then(function(stream) {
+                    webcam.srcObject = stream;
+                })
+                .catch(function(err) {
+                    console.error("Could not start webcam:", err);
+                    submissionMessage.innerHTML = '<span class="text-danger">Error: Cannot access webcam. Please check permissions.</span>';
+                });
+        }
+
+        // ২. ক্যামেরা থেকে ছবি ক্যাপচার 
+        captureBtn.addEventListener('click', function() {
+            if (!webcam.srcObject || webcam.srcObject.getVideoTracks().length === 0) {
+                 submissionMessage.innerHTML = '<span class="text-danger">Error: Webcam stream is not active.</span>';
+                 return;
+            }
+
+            canvas.width = webcam.videoWidth || 640; 
+            canvas.height = webcam.videoHeight || 480;
+
+            canvas.getContext('2d').drawImage(webcam, 0, 0, canvas.width, canvas.height);
+            
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
+            
+            showPreviewAndButtons(dataUrl);
+        });
+
+        // ⭐ ৩. গ্যালারি/ফাইল থেকে ছবি আপলোড হ্যান্ডেল করা ⭐
+        galleryInput.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                // ফাইলকে Base64 এ রূপান্তর করা
+                const reader = new FileReader();
+                reader.onload = function(readerEvent) {
+                    const dataUrl = readerEvent.target.result;
+                    
+                    // প্রিভিউ ও সাবমিট বাটন দেখানো
+                    showPreviewAndButtons(dataUrl);
+
+                    // যদি ক্যামেরা চালু থাকে, তবে এটিকে বন্ধ করে দেওয়া
+                    if (webcam.srcObject) {
+                        webcam.srcObject.getTracks().forEach(track => track.stop());
+                        webcam.srcObject = null;
+                    }
+                };
+                reader.onerror = function(error) {
+                    submissionMessage.innerHTML = '<span class="text-danger">Error reading file.</span>';
+                    console.error('Error reading file:', error);
+                };
+                reader.readAsDataURL(file); // ফাইলকে Base64 Data URL এ পড়া
+            }
+        });
+        
+    {% endif %}
+
+</script>
+{% endblock content %}

@@ -1,0 +1,319 @@
+{% extends 'face_auth/base.html' %}
+
+{% block title %}Live Face Check{% endblock %}
+
+{% block content %}
+<h1 class="h2 mb-4">Live Face Check</h1>
+
+<div class="row g-4">
+    
+    <div class="col-lg-6">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h5 class="card-title">Camera Feed</h5>
+                
+                <div style="position: relative;">
+                    <video id="video" autoplay playsinline class="img-fluid rounded bg-dark" style="max-height: 450px; object-fit: cover;"></video>
+                    <canvas id="canvas" style="display: none;"></canvas>
+                    <div id="shutter" class="shutter-effect"></div>
+                </div>
+
+                <div class="row g-2 mt-3">
+                    <div class="col-3 d-grid">
+                        <button id="switchCamera" class="btn btn-warning" title="Switch Camera">
+                            🔄 <span class="d-none d-md-inline">Switch</span>
+                        </button>
+                    </div>
+                    
+                    <div class="col-6 d-grid">
+                        <button id="capture" class="btn btn-primary btn-lg">
+                            📸 Capture
+                        </button>
+                    </div>
+                    
+                    <div class="col-3 d-grid">
+                        <input type="file" id="fileInput" accept="image/*" style="display: none;" />
+                        <button id="uploadFromGallery" class="btn btn-success" title="Upload from Gallery">
+                            ⬆️ <span class="d-none d-md-inline">Upload</span>
+                        </button>
+                    </div>
+                </div>
+                <div id="status" class="alert alert-secondary text-center mt-3" role="alert">
+                    Initializing camera...
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card shadow-sm">
+            <div class="card-header">
+                <h5 class="mb-0">Match Result</h5>
+            </div>
+            <div class="card-body" id="resultDetails">
+                <div class="alert alert-info text-center" role="alert">
+                    Capture or Upload an image to check for a match.
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .mirrored {
+        transform: scaleX(-1); /* Front camera mirroring */
+    }
+    .shutter-effect {
+        position: absolute;
+        top: 0; left: 0; right: 0; bottom: 0;
+        background-color: white;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.1s ease;
+    }
+    .shutter-flash { opacity: 0.8; }
+</style>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // CSRF টোকেন লোড করা (Django-এর জন্য জরুরি)
+    const getCookie = (name) => {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    };
+    const CSRF_TOKEN = getCookie('csrftoken');
+
+    // DOM এলিমেন্টগুলো ধরা
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    const captureButton = document.getElementById('capture');
+    const fileInput = document.getElementById('fileInput');
+    const uploadFromGalleryButton = document.getElementById('uploadFromGallery');
+    const switchCameraButton = document.getElementById('switchCamera');
+    const statusDiv = document.getElementById('status');
+    const shutter = document.getElementById('shutter');
+    const resultDetailsDiv = document.getElementById('resultDetails');
+    
+    let currentStream;
+    let currentFacingMode = 'user'; // 'user' (front) দিয়ে শুরু
+
+    // ক্যামেরা চালু করার ফাংশন
+    async function startCamera(facingMode) {
+        if (currentStream) {
+            currentStream.getTracks().forEach(track => track.stop());
+        }
+
+        const constraints = { video: { facingMode: facingMode } };
+        try {
+            currentStream = await navigator.mediaDevices.getUserMedia(constraints);
+            video.srcObject = currentStream;
+            
+            if (facingMode === 'user') {
+                video.classList.add('mirrored');
+                switchCameraButton.innerHTML = '🔄 <span class="d-none d-md-inline">Switch Back</span>';
+            } else {
+                video.classList.remove('mirrored');
+                switchCameraButton.innerHTML = '🔄 <span class="d-none d-md-inline">Switch Front</span>';
+            }
+            
+            currentFacingMode = facingMode;
+            
+            // স্ট্যাটাস আপডেট (Bootstrap ক্লাস ব্যবহার করে)
+            statusDiv.className = 'alert alert-success text-center mt-3';
+            statusDiv.textContent = `✅ Camera feed (${facingMode}) is live.`;
+            
+        } catch (err) {
+            console.error("Error accessing camera: ", err);
+            let errorMessage = `❌ ERROR: Camera access denied. (Code: ${err.name}).`;
+            
+            if (window.location.protocol === 'http:' && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
+                errorMessage += ' Try using **HTTPS** or access via **localhost**.';
+            } else if (err.name === 'NotAllowedError') {
+                errorMessage += ' Check browser settings to allow camera access.';
+            } else if (err.name === 'OverconstrainedError' && facingMode === 'environment') {
+                errorMessage = `❌ ERROR: Back camera not available. Switching to front camera.`;
+                if (currentFacingMode !== 'user') {
+                    startCamera('user'); 
+                    return;
+                }
+            }
+            
+            statusDiv.className = 'alert alert-danger text-center mt-3';
+            statusDiv.innerHTML = errorMessage;
+        }
+    }
+
+    // ক্যামেরা সুইচ করার ফাংশন
+    function switchCamera() {
+        statusDiv.className = 'alert alert-warning text-center mt-3';
+        statusDiv.textContent = 'Switching camera...';
+        const newFacingMode = currentFacingMode === 'user' ? 'environment' : 'user';
+        startCamera(newFacingMode);
+    }
+
+    // ছবি আপলোড করার মূল ফাংশন (পরিবর্তন করা হয়েছে)
+    async function uploadImage(blob) {
+        statusDiv.className = 'alert alert-primary text-center mt-3';
+        statusDiv.textContent = 'Uploading and checking face...';
+        resultDetailsDiv.innerHTML = `
+            <div class="text-center p-3">
+                <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Loading...</span>
+                </div>
+                <p class="mt-2">Processing...</p>
+            </div>`;
+        
+        const formData = new FormData();
+        formData.append('image', blob, 'face_check.jpg');
+
+        try {
+            const response = await fetch('{% url "check_face_endpoint_api" %}', {
+                method: 'POST',
+                headers: { 'X-CSRFToken': CSRF_TOKEN },
+                body: formData
+            });
+            
+            const result = await response.json();
+
+            if (response.ok && result.status === 'success') {
+                // ⭐ পরিবর্তন A: Banned Status চেক করা ⭐
+                const isBanned = result.subject_details && result.subject_details.banned_status === true; 
+                
+                statusDiv.className = isBanned ? 'alert alert-danger text-center mt-3' : 'alert alert-success text-center mt-3';
+                statusDiv.textContent = isBanned ? '🚨 Match Found! **BANNED** Subject Detected!' : `Success: ${result.message}`;
+                
+                // isBanned স্ট্যাটাস displayResult ফাংশনে পাঠানো
+                displayResult(result.subject_details, blob, 'success', isBanned);
+            } else {
+                // সার্ভার থেকে আসা এরর (যেমন "No face detected" বা "No match found")
+                statusDiv.className = 'alert alert-danger text-center mt-3';
+                statusDiv.textContent = `Error: ${result.message}`;
+                displayResult(null, blob, 'error', false, result.message); // isBanned হিসেবে false পাঠানো
+            }
+        } catch (error) {
+            // নেটওয়ার্ক বা অন্যান্য এরর
+            console.error('Check failed:', error);
+            statusDiv.className = 'alert alert-danger text-center mt-3';
+            statusDiv.textContent = `Error: ${error.message}`;
+            resultDetailsDiv.innerHTML = `<div class="alert alert-danger">${error.message}</div>`;
+        }
+    }
+    
+    // ক্যামেরা থেকে ছবি ক্যাপচার
+    captureButton.addEventListener('click', () => {
+        if (!currentStream) {
+            statusDiv.className = 'alert alert-danger text-center mt-3';
+            statusDiv.textContent = "Error: Camera not started. Check permissions.";
+            return;
+        }
+        
+        shutter.classList.add('shutter-flash');
+        setTimeout(() => shutter.classList.remove('shutter-flash'), 100);
+
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        const context = canvas.getContext('2d');
+        
+        // ফ্রন্ট ক্যামেরা (mirrored) হলে ছবিটি সোজা করে আপলোড করা
+        if (currentFacingMode === 'user') {
+            context.save();
+            context.scale(-1, 1);
+            context.drawImage(video, -canvas.width, 0, canvas.width, canvas.height);
+            context.restore();
+        } else {
+            context.drawImage(video, 0, 0, canvas.width, canvas.height);
+        }
+        
+        canvas.toBlob(uploadImage, 'image/jpeg', 0.9);
+    });
+
+    // গ্যালারি থেকে আপলোড
+    uploadFromGalleryButton.addEventListener('click', () => {
+        fileInput.click();
+    });
+
+    fileInput.addEventListener('change', (event) => {
+        const file = event.target.files[0];
+        if (file) {
+            if (!file.type.startsWith('image/')) {
+                statusDiv.className = 'alert alert-danger text-center mt-3';
+                statusDiv.textContent = "Error: Please select an image file.";
+                return;
+            }
+            uploadImage(file);
+        }
+    });
+
+    // নতুন Bootstrap-স্টাইলড রেজাল্ট দেখানোর ফাংশন (পরিবর্তন করা হয়েছে)
+    function displayResult(details, capturedBlob, status, isBanned = false, message = '') {
+        const capturedPhotoUrl = URL.createObjectURL(capturedBlob);
+        
+        if (status === 'success') {
+            const matchedPhotoUrl = `data:image/jpeg;base64,${details.photo}`;
+            
+            // ⭐ পরিবর্তন B-1: Banned/Not Banned এর জন্য Alert এবং Styling সেট করা ⭐
+            let resultClass = isBanned ? 'alert-danger' : 'alert-success';
+            let resultHeading = isBanned ? '🚨 BANNED SUBJECT DETECTED!' : '✅ Match Found!';
+            let bannedMessage = isBanned ? '<p class="mb-0 fw-bold">ACCESS DENIED. This person is flagged as BANNED.</p>' : '';
+            
+            resultDetailsDiv.innerHTML = `
+                <div class="alert ${resultClass} text-center">
+                    <h4 class="alert-heading">${resultHeading}</h4>
+                    ${bannedMessage}
+                </div>
+                <div class="row g-2 mb-3">
+                    <div class="col text-center">
+                        <h6 class="text-muted">Captured</h6>
+                        <img src="${capturedPhotoUrl}" alt="Captured" class="img-thumbnail" style="max-height: 150px;">
+                    </div>
+                    <div class="col text-center">
+                        <h6 class="text-muted">Matched</h6>
+                        <img src="${matchedPhotoUrl}" alt="Matched" class="img-thumbnail" style="max-height: 150px;">
+                    </div>
+                </div>
+                <h5>Subject Details</h5>
+                <ul class="list-group list-group-flush">
+                    <li class="list-group-item"><strong>Student ID:</strong> ${details.student_id || 'N/A'}</li>
+                    <li class="list-group-item"><strong>Name:</strong> ${details.name || 'N/A'}</li>
+                    <li class="list-group-item"><strong>Department:</strong> ${details.department || 'N/A'}</li>
+                    <li class="list-group-item"><strong>Designation:</strong> ${details.designation || 'N/A'}</li>
+                    
+                    <li class="list-group-item 
+                        ${isBanned ? 'text-danger fw-bold list-group-item-danger' : 'text-success fw-bold list-group-item-success'}">
+                        <strong>STATUS:</strong> ${isBanned ? 'BANNED' : 'ACCESS GRANTED'}
+                    </li>
+                </ul>
+            `;
+        } else {
+            // 'error' বা 'no match' স্ট্যাটাস
+            resultDetailsDiv.innerHTML = `
+                <div class="alert alert-danger text-center">
+                    <h4 class="alert-heading">❌ No Match Found</h4>
+                    <p class="mb-0">${message}</p>
+                </div>
+                <div class="text-center">
+                    <h6 class="text-muted">Image Checked</h6>
+                    <img src="${capturedPhotoUrl}" alt="Captured" class="img-thumbnail" style="max-height: 200px;">
+                </div>
+            `;
+        }
+        
+        setTimeout(() => URL.revokeObjectURL(capturedPhotoUrl), 5000); 
+    }
+
+    // --- ইভেন্ট লিসেনার এবং ক্যামেরা চালু ---
+    switchCameraButton.addEventListener('click', switchCamera);
+    window.addEventListener('load', () => startCamera(currentFacingMode));
+</script>
+{% endblock %}

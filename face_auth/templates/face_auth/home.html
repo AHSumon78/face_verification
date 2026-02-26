@@ -1,0 +1,369 @@
+{% extends 'face_auth/base.html' %}
+{% load static %}
+{% load widget_tweaks %}
+
+{% block title %}{{ page_title|default:"Dashboard" }}{% endblock %}
+
+{% block content %}
+<h1 class="h2 mb-4">Dashboard Overview</h1>
+
+{# ⭐ নতুন: রিয়েল-টাইম অ্যালার্টের জন্য কন্টেইনার (Alert Container) ⭐ #}
+<div class="container-fluid px-0" id="alert-messages">
+</div>
+<hr>
+{# ----------------------------------------------------------- #}
+
+{# --- Overview Metrics (4 Columns Layout - h-100 is fine here as all are short) --- #}
+<div class="row g-4 mb-4">
+    
+    <div class="col-lg-3 col-md-6">
+        <div class="card shadow-sm border-start border-primary border-5 h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">
+                            Total Registered Students
+                        </div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800">{{ total_students }}</div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="bi bi-person-badge h3 text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-3 col-md-6">
+        <div class="card shadow-sm border-start border-success border-5 h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-success text-uppercase mb-1">
+                            Total Face Embeddings
+                        </div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800">{{ total_embeddings }}</div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="bi bi-fingerprint h3 text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-3 col-md-6">
+        <div class="card shadow-sm border-start border-info border-5 h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-info text-uppercase mb-1">
+                            Today's Total Access
+                        </div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800">{{ today_access }}</div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="bi bi-bar-chart-line h3 text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-lg-3 col-md-6"> 
+        {# Link to the custom list view (pending_requests_list) #}
+        <a href="{% url 'pending_requests_list' %}" style="text-decoration: none;">
+        <div class="card shadow-sm border-start border-warning border-5 h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">
+                            📸 **Pending Photo Requests**
+                        </div>
+                        {# Assuming 'pending_photo_requests' context is passed from your view #}
+                        <div class="h5 mb-0 font-weight-bold text-gray-800">{{ pending_photo_requests|default:0 }}</div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="bi bi-camera-fill h3 text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        </a>
+    </div>
+</div>
+{# ------------------------------------------- #}
+
+{# --- Charts and Recent Logs --- #}
+<div class="row g-4 mb-4">
+    
+    <div class="col-lg-8">
+        <div class="card shadow-sm">
+            <div class="card-header">
+                Access Logs (Last 7 Days)
+            </div>
+            {# চার্টের জন্য একটি নির্দিষ্ট উচ্চতা দেওয়া হলো (যেমন 300px) #}
+            <div class="card-body" style="height: 350px;"> 
+                <canvas id="accessOverTimeChart"></canvas>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-lg-4">
+        {# h-100 ক্লাসটি এখান থেকে সরানো হলো, যাতে এর উচ্চতা অন্য চার্টকে লম্বা না করে #}
+        <div class="card shadow-sm"> 
+            <div class="card-header">
+                Recent Successful Access
+            </div>
+            <div class="card-body p-0">
+                <ul class="list-group list-group-flush">
+                    {% for log in recent_logs %}
+                        <li class="list-group-item d-flex justify-content-between align-items-start">
+                            <div class="ms-2 me-auto">
+                                <div class="fw-bold">{{ log.person.name }}</div>
+                                <span class="badge bg-secondary me-1">{{ log.source }}</span>
+                                {% if log.alert_message %}
+                                    <span class="badge bg-danger ms-1">🚨 ALERT</span>
+                                {% endif %}
+                            </div>
+                            <small class="text-muted">{{ log.timestamp|date:"h:i A" }}</small>
+                        </li>
+                    {% empty %}
+                        <li class="list-group-item text-center text-muted">No recent access logs.</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-lg-8">
+        <div class="card shadow-sm">
+            <div class="card-header">
+                Top 5 Departments (by Access)
+            </div>
+            {# চার্টের জন্য একটি নির্দিষ্ট উচ্চতা দেওয়া হলো #}
+            <div class="card-body" style="height: 350px;"> 
+                <canvas id="topDepartmentsChart"></canvas>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-lg-4">
+        <div class="card shadow-sm">
+            <div class="card-header">
+                Access Source
+            </div>
+            {# চার্টের জন্য একটি নির্দিষ্ট উচ্চতা দেওয়া হলো #}
+            <div class="card-body" style="height: 350px;"> 
+                <canvas id="accessSourceChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+{# ------------------------------------------- #}
+
+<hr>
+
+{# --- Advanced Maintenance (Recalculate and Bulk) --- #}
+<div class="card shadow-sm mb-4">
+    <div class="card-header bg-warning text-white">
+        <h5 class="mb-0"><i class="bi bi-gear-fill me-2"></i>Advanced Maintenance</h5>
+    </div>
+    <div class="card-body">
+        <p class="card-text">Use these tools to manage system embeddings and bulk data operations. These tasks often run in the background and may take time.</p>
+        <div class="row g-3">
+            <div class="col-md-6">
+                <div class="card border-primary h-100">
+                    <div class="card-body">
+                        <h6 class="card-title text-primary"><i class="bi bi-upload me-1"></i> **Bulk Upload**</h6>
+                        <p class="card-text small text-muted">Upload a JSON or CSV file (as per your backend logic) to add or update students/persons in bulk.</p>
+                        <a href="{% url 'bulk_upload' %}" class="btn btn-primary btn-sm mt-2">Go to Bulk Upload</a>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="card border-danger h-100">
+                    <div class="card-body">
+                        <h6 class="card-title text-danger"><i class="bi bi-arrow-repeat me-1"></i> **Recalculate All Embeddings**</h6>
+                        <p class="card-text small text-muted">Regenerate all face embeddings for all registered persons. This is a resource-intensive background task.</p>
+                        <form action="{% url 'recalculate_embeddings' %}" method="POST" onsubmit="return confirm('This is a long background task and may take several minutes. Are you sure you want to recalculate all embeddings?');">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-danger btn-sm mt-2">Start Recalculation</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{# ------------------------------------------- #}
+
+{% endblock %}
+
+{% block scripts %}
+{{ block.super }} 
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+<script>
+    // Chart.js fix: Ensure canvas size adapts to the container height
+    Chart.defaults.maintainAspectRatio = false;
+    
+    // Get JSON data from Django template (Assuming these contexts are passed from the view)
+    const sourceLabels = {{ chart_source_labels|safe }};
+    const sourceCounts = {{ chart_source_counts|safe }};
+    
+    const timeLabels = {{ chart_time_labels|safe }};
+    const timeCounts = {{ chart_time_counts|safe }};
+    
+    const deptLabels = {{ chart_dept_labels|safe }};
+    const deptCounts = {{ chart_dept_counts|safe }};
+
+    // --- Chart Initialization Logic (Unchanged) ---
+    
+    // Chart 1: Access Source (Doughnut)
+    const ctxSource = document.getElementById('accessSourceChart').getContext('2d');
+    if (sourceLabels.length > 0) { 
+        new Chart(ctxSource, {
+            type: 'doughnut',
+            data: {
+                labels: sourceLabels,
+                datasets: [{
+                    label: 'Access Count',
+                    data: sourceCounts,
+                    backgroundColor: [ 'rgb(54, 162, 235)', 'rgb(255, 99, 132)', 'rgb(255, 205, 86)', 'rgb(75, 192, 192)', 'rgb(153, 102, 255)' ],
+                    hoverOffset: 4
+                }]
+            },
+            options: { responsive: true, maintainAspectRatio: false }
+        });
+    } else {
+        ctxSource.canvas.parentNode.innerHTML = '<p class="text-center text-muted">No source data yet.</p>';
+    }
+
+    // Chart 2: Access Over Time (Line)
+    const ctxTime = document.getElementById('accessOverTimeChart').getContext('2d');
+    if (timeLabels.length > 0) { 
+        new Chart(ctxTime, {
+            type: 'line',
+            data: {
+                labels: timeLabels,
+                datasets: [{
+                    label: 'Daily Access Count',
+                    data: timeCounts,
+                    fill: true,
+                    borderColor: 'rgb(75, 192, 192)',
+                    tension: 0.1,
+                    backgroundColor: 'rgba(75, 192, 192, 0.2)'
+                }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
+        });
+    } else {
+        ctxTime.canvas.parentNode.innerHTML = '<p class="text-center text-muted">No access logs from the last 7 days.</p>';
+    }
+
+    // Chart 3: Top Departments (Bar)
+    const ctxDept = document.getElementById('topDepartmentsChart').getContext('2d');
+    if (deptLabels.length > 0) { 
+        new Chart(ctxDept, {
+            type: 'bar',
+            data: {
+                labels: deptLabels,
+                datasets: [{
+                    label: 'Access Count by Department',
+                    data: deptCounts,
+                    backgroundColor: [
+                        'rgba(255, 99, 132, 0.7)', 'rgba(54, 162, 235, 0.7)', 'rgba(255, 206, 86, 0.7)',
+                        'rgba(75, 192, 192, 0.7)', 'rgba(153, 102, 255, 0.7)'
+                    ],
+                    borderColor: [
+                        'rgb(255, 99, 132)', 'rgb(54, 162, 235)', 'rgb(255, 206, 86)',
+                        'rgb(75, 192, 192)', 'rgb(153, 102, 255)'
+                    ],
+                    borderWidth: 1
+                }]
+            },
+            options: { 
+                responsive: true, 
+                maintainAspectRatio: false, 
+                indexAxis: 'y',
+                scales: { 
+                    x: { beginAtZero: true } 
+                } 
+            }
+        });
+    } else {
+        ctxDept.canvas.parentNode.innerHTML = '<p class="text-center text-muted">No department data yet.</p>';
+    }
+    // --- End Chart Initialization Logic ---
+
+    // ⭐ নতুন লজিক: WebSocket এবং অ্যালার্ট ডিসপ্লে ⭐
+    
+    // 1. WebSocket URL
+    // আপনি যদি HTTPS ব্যবহার করেন তবে wss:// ব্যবহার করুন
+    const protocol = window.location.protocol === 'https:' ? 'wss://' : 'ws://';
+    const adminAlertSocket = new WebSocket(
+        protocol
+        + window.location.host
+        + '/ws/alerts/admin/' // আপনার channels routing এর সাথে মিলিয়ে নিন
+    );
+
+    // 2. সংযোগ সফল হলে
+    adminAlertSocket.onopen = function(e) {
+        console.log("WebSocket connection established for admin alerts.");
+    };
+
+    // 3. সার্ভার থেকে মেসেজ এলে (সাসপিশিয়াস অ্যালার্ট)
+    adminAlertSocket.onmessage = function(e) {
+        const data = JSON.parse(e.data);
+        console.log("Alert received:", data);
+        
+        // data.data এর মধ্যে আপনার backend (push_alert_to_dashboard) থেকে পাঠানো অ্যালার্ট ডেটা থাকে
+        const alertType = data.data.type || 'INFO';
+        const message = data.data.message || 'Unknown alert.';
+        
+        displayAlert(alertType, message);
+    };
+
+    // 4. কাস্টম ফাংশন: অ্যালার্ট UI তে প্রদর্শন করার জন্য
+    function displayAlert(type, message) {
+        const alertContainer = document.getElementById('alert-messages'); 
+        
+        // স্টাইল সেট করা
+        let alertClass = 'alert-info';
+        let iconClass = 'bi-bell-fill';
+
+        if (type === 'BANNED_ALERT') { // detection_logic.py থেকে আসা টাইপ
+            alertClass = 'alert-danger'; // লাল: নিষিদ্ধ ব্যবহারকারী
+            iconClass = 'bi-exclamation-triangle-fill';
+        } else if (type === 'SPIKE_ALERT') { // detection_logic.py থেকে আসা টাইপ
+            alertClass = 'alert-warning'; // হলুদ: সন্দেহজনক কার্যকলাপ
+            iconClass = 'bi-graph-up-arrow';
+        }
+
+        if (alertContainer) {
+            const html = `
+                <div class="alert ${alertClass} alert-dismissible fade show mb-2" role="alert">
+                    <i class="bi ${iconClass} me-2"></i> <strong>${type.replace('_', ' ')}:</strong> ${message}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            `;
+            // নতুন অ্যালার্টটি সবার ওপরে যোগ করুন
+            alertContainer.insertAdjacentHTML('afterbegin', html);
+        }
+    }
+
+    // 5. সংযোগ বন্ধ হলে
+    adminAlertSocket.onclose = function(e) {
+        console.error('Admin alert socket closed unexpectedly');
+    };
+
+    // 6. সংযোগে ভুল হলে
+    adminAlertSocket.onerror = function(e) {
+        console.error('Admin alert socket error:', e);
+    };
+
+</script>
+{% endblock %}

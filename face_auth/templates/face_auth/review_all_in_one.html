@@ -1,0 +1,80 @@
+{% extends 'face_auth/base.html' %}
+{% load static %}
+
+{% block title %}{{ page_title|default:"Pending Photo Requests" }}{% endblock %}
+
+{% block content %}
+
+<h1 class="h2 mb-4">🖼️ Pending Photo Requests (Quick Review)</h1>
+<p class="text-muted">Review all pending photo update requests below and take immediate action.</p>
+<hr>
+
+{% if review_data %}
+    <div class="table-responsive">
+        <table class="table table-striped table-hover align-middle">
+            <thead class="table-dark">
+                <tr>
+                    <th>ID</th>
+                    <th>Student Name (ID)</th>
+                    <th>Current/Old Photo</th>
+                    <th>New Photo (Review)</th>
+                    <th>Requested At</th>
+                    <th class="text-center">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in review_data %}
+                <tr>
+                    <td>{{ item.id }}</td>
+                    <td>
+                        <strong>{{ item.name }}</strong>
+                        <br><small class="text-muted">{{ item.student_id }}</small>
+                    </td>
+                    
+                    {# Current/Old Photo Column #}
+                    <td>
+                        {% if item.old_photo_url %}
+                            <img src="{{ item.old_photo_url }}" alt="Old Photo" 
+                                 style="width: 100px; height: 100px; object-fit: cover;" class="rounded shadow-sm border border-secondary">
+                        {% else %}
+                            <span class="text-danger">No Photo</span>
+                        {% endif %}
+                    </td>
+                    
+                    {# New Photo Column #}
+                    <td>
+                        {% if item.new_photo_url %}
+                            <img src="{{ item.new_photo_url }}" alt="New Photo" 
+                                 style="width: 100px; height: 100px; object-fit: cover;" class="rounded shadow-sm border border-success border-2">
+                        {% else %}
+                            <span class="text-danger">File Missing</span>
+                        {% endif %}
+                    </td>
+                    
+                    <td>{{ item.requested_at|date:"M d, Y P" }}</td>
+                    
+                    {# Action Buttons Column #}
+                    <td class="text-center">
+                        <a href="{{ item.approve_url }}" 
+                           onclick="return confirm('অনুমোদন নিশ্চিত করুন: {{ item.name }} এর ছবি আপডেট হবে।');" 
+                           class="btn btn-sm btn-success d-block mb-1">
+                            <i class="bi bi-check me-1"></i> Approve
+                        </a>
+                        <a href="{{ item.reject_url }}" 
+                           onclick="return confirm('বাতিল নিশ্চিত করুন: {{ item.name }} এর রিকোয়েস্ট বাতিল হবে।');" 
+                           class="btn btn-sm btn-danger d-block">
+                            <i class="bi bi-x me-1"></i> Reject
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+{% else %}
+    <div class="alert alert-success text-center" role="alert">
+        🎉 Great! No pending photo update requests found.
+    </div>
+{% endif %}
+
+{% endblock %}

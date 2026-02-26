@@ -1,0 +1,56 @@
+{% extends "face_auth/base.html" %}
+{% load i18n admin_urls static admin_modify %}
+
+{% block content %}
+<div id="content-main">
+    <div class="module">
+        <h2>Review Photo Update Request: {{ request_obj.person.name }}</h2>
+        <p class="object-tools">
+            <a href="{% url 'admin:face_auth_photoupdaterequest_changelist' %}" class="viewsitelink">Back to List</a>
+        </p>
+        
+        {% if request_obj.status != 'PENDING' %}
+        <div class="alert alert-warning">
+            This request has already been **{{ request_obj.status }}**. No further action possible.
+        </div>
+        {% endif %}
+
+        <div style="display: flex; gap: 20px;">
+            <div style="flex: 1; text-align: center; border: 1px solid #ccc; padding: 15px; border-radius: 5px;">
+                <h3>Current Photo</h3>
+                <p>Status: {{ request_obj.person.photo|yesno:"Exists,Missing" }}</p>
+                {% if request_obj.person.photo %}
+                    <img src="{{ request_obj.person.photo.url }}" style="max-width: 250px; max-height: 250px; object-fit: cover; border: 2px solid #000;" alt="Current Photo">
+                {% else %}
+                    <p>No current photo available.</p>
+                {% endif %}
+            </div>
+
+            <div style="flex: 1; text-align: center; border: 1px solid #ccc; padding: 15px; border-radius: 5px; background-color: #f9f9f9;">
+                <h3>New Photo (Requested)</h3>
+                {% if request_obj.new_photo %}
+                    <img src="{{ request_obj.new_photo.url }}" style="max-width: 250px; max-height: 250px; object-fit: cover; border: 2px solid green;" alt="New Photo">
+                {% else %}
+                    <p>New photo data missing.</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <h3 style="margin-top: 30px;">Request Details</h3>
+        <table class="module">
+            <tr><th>Student ID:</th><td>{{ request_obj.person.student_id }}</td></tr>
+            <tr><th>Name:</th><td>{{ request_obj.person.name }}</td></tr>
+            <tr><th>Submitted By:</th><td>{{ request_obj.submitted_by.username }} ({{ request_obj.submitted_by.get_full_name }})</td></tr>
+            <tr><th>Submission Date:</th><td>{{ request_obj.created_at }}</td></tr>
+            <tr><th>Current Status:</th><td><strong style="color: {% if request_obj.status == 'PENDING' %}orange{% elif request_obj.status == 'APPROVED' %}green{% else %}red{% endif %};">{{ request_obj.status }}</strong></td></tr>
+        </table>
+        
+        {% if request_obj.status == 'PENDING' %}
+        <div class="submit-row" style="margin-top: 20px;">
+            <a href="{% url 'admin:photoupdaterequest_approve' request_obj.pk %}" class="button default" style="background-color: #28a745;">✅ Approve Request</a>
+            <a href="{% url 'admin:photoupdaterequest_reject' request_obj.pk %}" class="button" style="background-color: #dc3545;">❌ Reject Request</a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

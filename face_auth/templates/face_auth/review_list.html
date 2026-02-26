@@ -1,0 +1,50 @@
+{% extends 'face_auth/base.html' %}
+
+{% block title %}{{ page_title }}{% endblock %}
+
+{% block content %}
+<h1 class="h2 mb-4">{{ page_title }}</h1>
+
+<div class="card shadow mb-4">
+    <div class="card-header py-3">
+        <h6 class="m-0 font-weight-bold text-primary">Requests Awaiting Review ({{ pending_requests.count }})</h6>
+    </div>
+    <div class="card-body">
+        {% if pending_requests %}
+        <div class="table-responsive">
+            <table class="table table-bordered" id="dataTable" width="100%" cellspacing="0">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Student Name</th>
+                        <th>Student ID</th>
+                        <th>Requested At</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for request in pending_requests %}
+                    <tr>
+                        <td>{{ request.pk }}</td>
+                        <td>{{ request.person.name }}</td>
+                        <td>{{ request.person.student_id }}</td>
+                        <td>{{ request.requested_at|date:"M d, Y P" }}</td>
+                        <td><span class="badge bg-warning text-dark">{{ request.status }}</span></td>
+                        <td>
+                           <a href="{% url 'review_photo_request' request_id=request.pk %}" class="btn btn-sm btn-primary">Review Details</a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="alert alert-success text-center" role="alert">
+            🎉 Great! No pending photo update requests found.
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+{% endblock %}

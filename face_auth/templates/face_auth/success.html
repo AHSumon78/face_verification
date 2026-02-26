@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Success</title>
+    <style>
+        .header-with-nav {
+    /* এটি কন্টেইনারটিকে ডিসপ্লে: ফ্লেক্স করে পাশাপাশি রাখে */
+    display: flex;
+    align-items: center; /* উল্লম্বভাবে মাঝখানে রাখে */
+    justify-content: space-between; /* দুটি উপাদানের মাঝে ফাঁকা জায়গা দেয় */
+    width: 100%;
+    max-width: 500px; /* ফর্মের প্রস্থের সাথে মিলিয়ে নিন */
+    margin-bottom: 20px;
+}
+
+.header-with-nav h1 {
+    /* হেডিংটিকে স্বাভাবিক অবস্থায় আনুন এবং মার্জিন ঠিক করুন */
+    margin: 0;
+    font-size: 2em; /* আপনার পছন্দমতো সাইজ */
+    text-align: right;
+    flex-grow: 1; /* হেডিংকে বাকি জায়গা নিতে সাহায্য করে */
+}
+
+/* হোম বাটন স্টাইল */
+.btn.home-btn {
+    /* এটিকে ফ্লেক্স আইটেম হিসেবে সেট করুন */
+    background-color: #379b33; 
+    color: white;
+    text-decoration: none;
+    padding: 8px 8px;
+    border-radius: 5px;
+    font-weight: bold;
+    display: inline-block;
+    margin-bottom: 0; /* আগের মার্জিন সরিয়ে দিন */
+}
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-color: #e9f5e9;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            margin: 0;
+            padding: 20px;
+            min-height: 100vh;
+            text-align: center;
+        }
+
+        .container {
+            background-color: #ffffff;
+            padding: 40px 60px;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            max-width: 600px;
+            width: 100%;
+            box-sizing: border-box;
+            border-left: 5px solid #28a745;
+        }
+
+        h1 {
+            color: #28a745;
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        p {
+            color: #555;
+            font-size: 1.1em;
+            line-height: 1.6;
+            margin-top: 0;
+            margin-bottom: 30px;
+        }
+
+        a {
+            display: inline-block;
+            padding: 12px 25px;
+            background-color: #007bff;
+            color: white;
+            text-decoration: none;
+            border-radius: 5px;
+            font-weight: bold;
+            transition: background-color 0.3s ease;
+        }
+
+        a:hover {
+            background-color: #0056b3;
+        }
+        
+        @media (max-width: 600px) {
+            .container {
+                padding: 20px 30px;
+            }
+
+            h1 {
+                font-size: 2em;
+            }
+
+            p {
+                font-size: 1em;
+            }
+
+            a {
+                padding: 10px 20px;
+                font-size: 0.9em;
+            }
+        }
+    </style>
+</head>
+<body>
+      <div class="header-with-nav">
+        <a href="{% url 'home' %}" class="btn home-btn">Home</a>
+       
+    </div>
+    <div class="container">
+        <h1>Person added successfully!</h1>
+        <p>The student's information and face data have been saved.</p>
+        <a href="{% url 'add_person' %}">Add another person</a>
+    </div>
+</body>
+</html>

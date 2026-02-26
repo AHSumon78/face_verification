@@ -1,0 +1,54 @@
+{% extends 'face_auth/base.html' %}
+
+{% block title %}Bulk Upload Students{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-10 col-lg-8">
+        <div class="card shadow-sm">
+            <div class="card-header">
+                <h2 class="h4 mb-0">Bulk Upload from JSON File</h2>
+            </div>
+            <div class="card-body">
+                <p>Upload a JSON file (like <code>finalInfo.json</code>) containing student data. The system will create or update each student and generate their face embeddings.</p>
+                
+                {% if messages %}
+                    {% for message in messages %}
+                        <div class="alert {% if message.tags %}alert-{{ message.tags }}{% else %}alert-info{% endif %}" role="alert">
+                            {{ message }}
+                        </div>
+                    {% endfor %}
+                {% endif %}
+
+                <form method="post" enctype="multipart/form-data" id="bulk-upload-form">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label for="json_file" class="form-label">JSON File</label>
+                        <input class="form-control" type="file" name="json_file" id="json_file" accept=".json" required>
+                    </div>
+                    
+                    <button type="submit" class="btn btn-success w-100" id="submit-button">
+                        <span id="button-text">Start Bulk Upload</span>
+                        <span id="button-spinner" class="spinner-border spinner-border-sm d-none" role="status" aria-hidden="true"></span>
+                    </button>
+                </form>
+                
+                <div class="alert alert-warning mt-4" role="alert">
+                    <strong>Warning:</strong> Uploading a large file (e.g., 1000+ students) may take several minutes. Please do not close this page until the process is complete.
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // ফর্ম সাবমিট করার সময় লোডিং স্পিনার
+    document.getElementById('bulk-upload-form').addEventListener('submit', function() {
+        document.getElementById('button-text').classList.add('d-none');
+        document.getElementById('button-spinner').classList.remove('d-none');
+        document.getElementById('submit-button').disabled = true;
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,82 @@
+{% extends 'face_auth/base.html' %}
+
+{% load widget_tweaks %}{% block title %}Add New Student{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6">
+        <div class="card shadow-sm">
+            <div class="card-header">
+                <h2 class="h4 mb-0">Add New Student</h2>
+            </div>
+            <div class="card-body">
+                <form method="post" enctype="multipart/form-data" id="person-form">
+                    {% csrf_token %}
+                    
+                    <div class="mb-3">
+                        <label for="{{ form.student_id.id_for_label }}" class="form-label">Student ID</label>
+                        {{ form.student_id|add_class:"form-control" }}
+                        {% if form.student_id.errors %}
+                            <div class="invalid-feedback d-block">{{ form.student_id.errors.as_text }}</div>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="{{ form.name.id_for_label }}" class="form-label">Name</label>
+                        {{ form.name|add_class:"form-control" }}
+                        {% if form.name.errors %}
+                            <div class="invalid-feedback d-block">{{ form.name.errors.as_text }}</div>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="{{ form.department.id_for_label }}" class="form-label">Department</label>
+                        {{ form.department|add_class:"form-control" }}
+                        {% if form.department.errors %}
+                            <div class="invalid-feedback d-block">{{ form.department.errors.as_text }}</div>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="{{ form.designation.id_for_label }}" class="form-label">Designation</label>
+                        {{ form.designation|add_class:"form-control" }}
+                        {% if form.designation.errors %}
+                            <div class="invalid-feedback d-block">{{ form.designation.errors.as_text }}</div>
+                        {% endif %}
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="{{ form.photo.id_for_label }}" class="form-label">Photo</label>
+                        {{ form.photo|add_class:"form-control" }}
+                        {% if form.photo.errors %}
+                            <div class="invalid-feedback d-block">{{ form.photo.errors.as_text }}</div>
+                        {% endif %}
+                    </div>
+                    
+                    {% if form.non_field_errors %}
+                        <div class="alert alert-danger" role="alert">
+                            {{ form.non_field_errors.as_text }}
+                        </div>
+                    {% endif %}
+
+                    <button type="submit" class="btn btn-primary w-100" id="submit-button">
+                        <span id="button-text">Save Student</span>
+                        <span id="button-spinner" class="spinner-border spinner-border-sm d-none" role="status" aria-hidden="true"></span>
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // ফর্ম সাবমিট করার সময় লোডিং স্পিনার দেখানোর জন্য
+    document.getElementById('person-form').addEventListener('submit', function() {
+        document.getElementById('button-text').classList.add('d-none');
+        document.getElementById('button-spinner').classList.remove('d-none');
+        document.getElementById('submit-button').disabled = true;
+    });
+</script>
+{% endblock %}
